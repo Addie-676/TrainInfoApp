@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'screens/station_search_screen.dart';
+import 'services/station_service.dart';
 import 'package:http/http.dart' as http;
 
 void main(){
@@ -18,9 +20,9 @@ class RailTrackApp extends StatelessWidget{
   }
 }
 
-Future<List<dynamic>> fetchTrains() async {
-  final url = Uri.parse(
-    'https://api.traini.ac/v1/departures/LDS?limit=5',
+Future<List<dynamic>> fetchTrains(String stationCode) async {
+  final url = Uri.https('api.traini.ac',
+  '/v1/departures/$stationCode',{'limit':'5'},
     );
   
   final response = await http.get(url);
@@ -51,18 +53,43 @@ class HomeScreen extends StatefulWidget{
   State<HomeScreen> createState() => _HomeScreenState();
 }
 class _HomeScreenState extends State<HomeScreen>{
-  late final Future<List<dynamic>> trains;
+  RailStation _selectedStation = const RailStation(
+    name:'Leeds',
+    code:'LDS',
+    );
+  late Future<List<dynamic>> trains;
   @override
   void initState(){
     super.initState();
-    trains = fetchTrains();
+    trains = fetchTrains(_selectedStation.code);
   }
   @override 
   Widget build(BuildContext context){
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Leeds Live Departures'),
+        title: Text(' ${_selectedStation.name} Live Departures'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.search),
+            tooltip: 'Search Stations',
+            onPressed:() async {
+              final selectedStation = await Navigator.push<RailStation>(
+                context,
+                MaterialPageRoute(
+                  builder:(context) => const StationSearchScreen(),
+                ),
+              );
+              if (!mounted || selectedStation == null) return;
+              
+              setState((){
+                _selectedStation = selectedStation ; 
+                trains = fetchTrains(selectedStation.code);
+              });
+              },
+          ),
+        ],
       ),
+      
       body: FutureBuilder<List<dynamic>>(
         future: trains,
         builder:(context,snapshot){
